@@ -21,6 +21,8 @@ const services = [
   ["Telegram", groupIcons + "Telegram.png", ["telegram"]],
   ["流媒体", groupIcons + "Streaming.png", ["netflix", "disney", "youtube", "hbo", "primevideo"]],
   ["游戏下载", groupIcons + "GAME.png", ["category-game-platforms-download"], "DIRECT"],
+  ["GitHub", groupIcons + "github.png", ["github"]],
+  ["OneDrive", groupIcons + "Microsoft.png", ["onedrive"], "DIRECT"],
   ["微软服务", groupIcons + "Microsoft.png", ["microsoft"]],
   ["Google 服务", groupIcons + "Google.png", ["google"]],
   ["Apple 服务", groupIcons + "Apple.png", ["apple"], "DIRECT"],

@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 1 | 上游收录的本地域名、已知的私有目标 IP | 直连。IP 规则不会主动触发 DNS 解析 |
 | 2 | `personalRules` 中的个人例外 | 使用该条规则指定的出口，初始列表为空 |
-| 3 | 下表中的服务域名及 Telegram IP | 命中项进入对应策略组。除「游戏下载」「Apple 服务」默认直连外，其余服务组初始跟随「默认出口」，均可单独选择任一订阅节点或直连 |
+| 3 | 下表中的服务域名及 Telegram IP | 命中项进入对应策略组。除「游戏下载」「OneDrive」「Apple 服务」默认直连外，其余服务组初始跟随「默认出口」，均可单独选择任一订阅节点或直连 |
 | 4 | 上游收录的中国大陆域名或目标 IP | 交给「国内」，初始直连，可手动选择订阅节点。IP 规则不主动触发 DNS 解析，避免未命中域名在匹配阶段卡在代理 DNS |
 | 5 | 其余所有流量 | 交给「默认出口」，初始为直连 |
 
@@ -21,7 +21,9 @@
 | Telegram | [域名](https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/telegram.list) 和 [IP 段](https://github.com/MetaCubeX/meta-rules-dat/tree/meta/geo/geoip) | `t.me`、`telegram.org`，以及客户端直接连接的数据中心 IP |
 | 流媒体 | `netflix`、`disney`、`youtube`、`hbo`、`primevideo` | Netflix、Disney+、YouTube、HBO、Prime Video 的上游服务域名 |
 | 游戏下载 | [category-game-platforms-download](https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/category-game-platforms-download.list) | Steam 内容服务器、Epic 下载、Xbox 资源。清单还收录少量共享分发和推广域名 |
-| 微软服务 | [microsoft](https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/microsoft.list) | Office、OneDrive 及上游收录的 GitHub 域名。已匹配的 Xbox 下载优先走「游戏下载」 |
+| GitHub | [github](https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/github.list) | `github.com`、`githubusercontent.com` 等 GitHub 域名，优先于「微软服务」 |
+| OneDrive | [onedrive](https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/onedrive.list) | OneDrive 同步与分享域名，默认直连且优先于「微软服务」 |
+| 微软服务 | [microsoft](https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/microsoft.list) | Office、Windows 更新及微软账号登录域名。Xbox 下载、GitHub 和 OneDrive 的专用规则优先 |
 | Google 服务 | [google](https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/google.list) | Google 搜索、Gmail、Drive 和共享登录域名。Gemini / Antigravity 和 YouTube 的专用规则优先 |
 | Apple 服务 | [apple](https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/apple.list) | iCloud、App Store、Apple Music |
 
