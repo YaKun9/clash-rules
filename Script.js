@@ -98,6 +98,19 @@ function main(config) {
     },
   };
 
+  config.sniffer = {
+    enable: true,
+    "force-dns-mapping": true,
+    "parse-pure-ip": true,
+    "override-destination": true,
+    sniff: {
+      HTTP: { ports: [80, "8080-8880"], "override-destination": true },
+      TLS: { ports: [443, 8443] },
+      QUIC: { ports: [443, 8443] },
+    },
+    "skip-domain": ["Mijia Cloud", "+.push.apple.com"],
+  };
+
   const base = "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo";
   function provider(category, name) {
     return {
