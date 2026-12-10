@@ -8,8 +8,8 @@
 | --- | --- | --- |
 | 1 | 上游收录的本地域名、已知的私有目标 IP | 直连。IP 规则不会主动触发 DNS 解析 |
 | 2 | `personalRules` 中的个人例外 | 使用该条规则指定的出口，初始列表为空 |
-| 3 | 下表中的服务域名及 Telegram IP | 命中项进入对应策略组。每组初始跟随「默认出口」，可单独选择任一订阅节点或直连 |
-| 4 | 上游收录的中国大陆域名或目标 IP | 交给「国内」，初始直连，可手动选择订阅节点。域名未命中时，IP 规则允许解析目标地址再匹配 |
+| 3 | 下表中的服务域名及 Telegram IP | 命中项进入对应策略组。除「游戏下载」「Apple 服务」默认直连外，其余服务组初始跟随「默认出口」，均可单独选择任一订阅节点或直连 |
+| 4 | 上游收录的中国大陆域名或目标 IP | 交给「国内」，初始直连，可手动选择订阅节点。IP 规则不主动触发 DNS 解析，避免未命中域名在匹配阶段卡在代理 DNS |
 | 5 | 其余所有流量 | 交给「默认出口」，初始为直连 |
 
 | 策略组 | 上游域名清单 | 命中示例 |
@@ -25,7 +25,7 @@
 | Google 服务 | [google](https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/google.list) | Google 搜索、Gmail、Drive 和共享登录域名。Gemini / Antigravity 和 YouTube 的专用规则优先 |
 | Apple 服务 | [apple](https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/apple.list) | iCloud、App Store、Apple Music |
 
-「代理节点」和各服务组会过滤名称以「官网」「已用」「到期」等信息标签加冒号开头的条目，保留「免费节点」。此过滤仅影响分组中的候选项，订阅原文件保持不变。
+「代理节点」「自动选择」和各服务组会过滤包含「官网」「网址」「已用」「用量」「剩余」「到期」「过期」「套餐」「重置」「公告」「通知」「群组」「频道」及英文 `expire`/`traffic`/`reset` 的信息条目，保留「免费节点」。「代理节点」默认指向「自动选择」（定时测速自动故障转移），也可手动固定到任一节点。此过滤仅影响分组中的候选项，订阅原文件保持不变。
 
 例如，在「OpenAI」里选节点 A，在「Claude」里选节点 B，两者的选择互不影响。需要代理其余未命中流量时，把「默认出口」切到「代理节点」。
 
@@ -37,10 +37,14 @@
 2. 将 [Script.js](./Script.js) 的全文粘贴进去并保存，使用带节点的订阅，在规则模式下查看策略组。全局脚本会作用于其他启用的订阅。
 3. 在连接面板查看实际请求命中的规则和出口。结束试用时，恢复之前的脚本并重新应用配置。
 
-脚本整体替换 `proxy-groups`、`rule-providers`、`rules`，保留订阅节点、TUN、嗅探设置和客户端当前运行模式。在 `dns.fallback` 中，仅将 `https://8.8.8.8/dns-query#♻️ 自动选择` 的出口改为「代理节点」。其余 DNS 配置保持原样。
+脚本统一生成策略组、规则集、分流规则和 DNS，保留订阅节点、TUN、嗅探设置和客户端当前运行模式。
+
+DNS 使用 fake-ip 模式，默认仅监听本机回环地址（优先保留非 `0.0.0.0` 的原有监听配置，否则使用 `127.0.0.1:1053`），并对私有域、局域网、NTP、STUN、Windows 联网探测及本地登录回调配置 `fake-ip-filter` 返回真实 IP。直连拨号通过 DIRECT 访问阿里和腾讯的纯 IP 加密 DNS（避免 Windows TUN 模式下使用 `system` 触发 DNS 回环死锁），并遵循分流策略：本地域名用系统 DNS，国内域名直连阿里/腾讯加密 DNS，其余代理查询通过「代理节点」访问 Cloudflare 或 Google 的加密 DNS。
+
+解析代理节点地址时，脚本保留订阅提供的 `proxy-server-nameserver` 列表。订阅未指定节点解析服务器时默认直连阿里/腾讯纯 IP 加密 DNS，避免建立代理连接前依赖代理本身或触发 TUN 回环。订阅的其他 DNS 配置不会继承。
 
 ## 自己维护什么
 
 - **个人例外**写进 `Script.js` 顶部的 `personalRules`。例如 `"DOMAIN-SUFFIX,example.org,代理节点"` 会让该域名及其子域名走当前选中的代理节点。
-- **服务规则集**引用 [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat/tree/meta/geo) 的 MRS 文件，配置的更新间隔为 24 小时。首次加载需要能访问 `raw.githubusercontent.com`。
+- **服务规则集**通过 jsDelivr 镜像引用 [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat/tree/meta/geo) 的 MRS 文件，配置的更新间隔为 24 小时。首次加载需要能访问 `fastly.jsdelivr.net`。
 - **订阅地址、令牌和节点凭据**留在客户端。本仓库只保存分流策略。

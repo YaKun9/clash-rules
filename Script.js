@@ -3,14 +3,16 @@ const personalRules = [
   // "DOMAIN-SUFFIX,example.org,DIRECT",
 ];
 
-const groupIcons = "https://raw.githubusercontent.com/Orz-3/mini/0e2bab71d8dbe512db9b5e7a9000a5661dd0e327/Color/";
-const serviceIcons = "https://raw.githubusercontent.com/lobehub/lobe-icons/5034719d101444e1e5931831bdc1a858c9111f8a/packages/static-png/light/";
+const groupIcons = "https://fastly.jsdelivr.net/gh/Orz-3/mini@0e2bab71d8dbe512db9b5e7a9000a5661dd0e327/Color/";
+const serviceIcons = "https://fastly.jsdelivr.net/gh/lobehub/lobe-icons@5034719d101444e1e5931831bdc1a858c9111f8a/packages/static-png/light/";
+const excludePattern = "(官网|网址|已用|用量|剩余|到期|过期|套餐|重置|公告|通知|群组|频道|expire|traffic|reset)";
 const subscriptionNodes = {
   "include-all": true,
-  "exclude-filter": "^(官网|官网地址|已用|已用流量|用量|剩余流量|到期|到期时间)[：:]",
+  "exclude-filter": "(?i)" + excludePattern,
 };
 
 // 分组顺序也是域名规则的匹配顺序。游戏下载优先于微软服务。
+// 第 4 项为可选默认出口；缺省时跟随「默认出口」，大流量/本地 CDN 服务默认直连。
 const services = [
   ["OpenAI", serviceIcons + "openai.png", ["openai"]],
   ["Claude", serviceIcons + "claude-color.png", ["anthropic"]],
@@ -18,36 +20,85 @@ const services = [
   ["Grok", serviceIcons + "grok.png", ["xai"]],
   ["Telegram", groupIcons + "Telegram.png", ["telegram"]],
   ["流媒体", groupIcons + "Streaming.png", ["netflix", "disney", "youtube", "hbo", "primevideo"]],
-  ["游戏下载", groupIcons + "GAME.png", ["category-game-platforms-download"]],
+  ["游戏下载", groupIcons + "GAME.png", ["category-game-platforms-download"], "DIRECT"],
   ["微软服务", groupIcons + "Microsoft.png", ["microsoft"]],
   ["Google 服务", groupIcons + "Google.png", ["google"]],
-  ["Apple 服务", groupIcons + "Apple.png", ["apple"]],
+  ["Apple 服务", groupIcons + "Apple.png", ["apple"], "DIRECT"],
 ];
 
 function main(config) {
-  if (!(config.proxies || []).length &&
-      !Object.keys(config["proxy-providers"] || {}).length) {
+  const proxies = config.proxies || [];
+  const hasProviders = Object.keys(config["proxy-providers"] || {}).length > 0;
+  if (!proxies.length && !hasProviders) {
     throw new Error("订阅中没有 proxies 节点或 proxy-providers 节点提供方");
+  }
+  if (!hasProviders) {
+    const excludeRegex = new RegExp(excludePattern, "i");
+    const usable = proxies.filter((p) => p?.name && !excludeRegex.test(p.name));
+    if (!usable.length) {
+      throw new Error("订阅中的节点全部被信息过滤规则排除，没有可用代理节点");
+    }
   }
 
   config["proxy-groups"] = [
     { name: "默认出口", icon: groupIcons + "Global.png", type: "select", proxies: ["DIRECT", "代理节点"] },
-    { name: "代理节点", icon: groupIcons + "Static.png", type: "select", ...subscriptionNodes },
-    ...services.map(([name, icon]) => ({
-      name, icon, type: "select", proxies: ["默认出口", "DIRECT"], ...subscriptionNodes,
+    { name: "代理节点", icon: groupIcons + "Static.png", type: "select", proxies: ["自动选择"], ...subscriptionNodes },
+    {
+      name: "自动选择",
+      icon: groupIcons + "Speedtest.png",
+      type: "url-test",
+      url: "https://www.gstatic.com/generate_204",
+      interval: 300,
+      tolerance: 50,
+      ...subscriptionNodes,
+    },
+    ...services.map(([name, icon, , defaultProxy]) => ({
+      name,
+      icon,
+      type: "select",
+      proxies: defaultProxy === "DIRECT" ? ["DIRECT", "默认出口"] : ["默认出口", "DIRECT"],
+      ...subscriptionNodes,
     })),
     { name: "国内", icon: groupIcons + "CN.png", type: "select", proxies: ["DIRECT"], ...subscriptionNodes },
   ];
 
-  if (config.dns?.fallback) {
-    config.dns.fallback = config.dns.fallback.map(server =>
-      server === "https://8.8.8.8/dns-query#♻️ 自动选择"
-        ? "https://8.8.8.8/dns-query#代理节点"
-        : server
-    );
-  }
+  // 建立代理连接前先解析节点地址，不能依赖「代理节点」本身。
+  const nodeDns = config.dns?.["proxy-server-nameserver"];
+  const existingListen = config.dns?.listen;
+  config.dns = {
+    enable: true,
+    listen: existingListen && !existingListen.startsWith("0.0.0.0:") ? existingListen : "127.0.0.1:1053",
+    ipv6: false,
+    "enhanced-mode": "fake-ip",
+    "fake-ip-range": "198.18.0.1/16",
+    "fake-ip-filter": [
+      "rule-set:private-domain",
+      "+.lan",
+      "+.local",
+      "+.home.arpa",
+      "time.*.com",
+      "ntp.*.com",
+      "+.pool.ntp.org",
+      "dns.msftncsi.com",
+      "www.msftncsi.com",
+      "www.msftconnecttest.com",
+      "localhost.ptlogin2.qq.com",
+      "localhost.sec.qq.com",
+      "+.stun.*.*",
+      "+.stun.*.*.*",
+    ],
+    "default-nameserver": ["223.5.5.5", "119.29.29.29"],
+    "direct-nameserver": ["https://223.5.5.5/dns-query#DIRECT", "https://1.12.12.12/dns-query#DIRECT"],
+    "direct-nameserver-follow-policy": true,
+    "proxy-server-nameserver": nodeDns?.length ? nodeDns : ["https://223.5.5.5/dns-query#DIRECT", "https://1.12.12.12/dns-query#DIRECT"],
+    nameserver: ["https://1.1.1.1/dns-query#代理节点", "https://8.8.8.8/dns-query#代理节点"],
+    "nameserver-policy": {
+      "rule-set:private-domain": "system",
+      "rule-set:cn-domain": ["https://223.5.5.5/dns-query#DIRECT", "https://1.12.12.12/dns-query#DIRECT"],
+    },
+  };
 
-  const base = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo";
+  const base = "https://fastly.jsdelivr.net/gh/MetaCubeX/meta-rules-dat@meta/geo";
   function provider(category, name) {
     return {
       type: "http",
@@ -80,7 +131,7 @@ function main(config) {
     ...serviceRules,
     "RULE-SET,telegram-ip,Telegram,no-resolve",
     "RULE-SET,cn-domain,国内",
-    "RULE-SET,cn-ip,国内",
+    "RULE-SET,cn-ip,国内,no-resolve",
     "MATCH,默认出口",
   ];
   return config;
