@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | 1 | 上游收录的本地域名、已知的私有目标 IP | 直连。IP 规则不会主动触发 DNS 解析 |
 | 2 | `personalRules` 中的个人例外 | 使用该条规则指定的出口，初始列表为空 |
-| 3 | 下表中的服务域名集 | 进入对应策略组。每组初始跟随「默认出口」，可单独选择任一订阅节点或直连 |
+| 3 | 下表中的服务域名及 Telegram IP | 命中项进入对应策略组。每组初始跟随「默认出口」，可单独选择任一订阅节点或直连 |
 | 4 | 其余所有流量 | 交给「默认出口」，初始为直连 |
 
 | 策略组 | 上游域名清单 | 命中示例 |
@@ -17,10 +17,16 @@
 | Claude | [anthropic](https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/anthropic.list) | `claude.ai`、`api.anthropic.com` |
 | Gemini / Antigravity | [google-gemini](https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/google-gemini.list) | `gemini.google.com`、`antigravity.google`、`antigravity-pa.googleapis.com` |
 | Grok | [xai](https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/xai.list) | `grok.com`、`api.x.ai`、`grok.x.com` |
+| Telegram | [域名](https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/telegram.list) 和 [IP 段](https://github.com/MetaCubeX/meta-rules-dat/tree/meta/geo/geoip) | `t.me`、`telegram.org`，以及客户端直接连接的数据中心 IP |
+| 流媒体 | `netflix`、`disney`、`youtube`、`hbo`、`primevideo` | Netflix、Disney+、YouTube、HBO、Prime Video 的上游服务域名 |
+| 游戏下载 | [category-game-platforms-download](https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/category-game-platforms-download.list) | Steam 内容服务器、Epic 下载、Xbox 资源。清单还收录少量共享分发和推广域名 |
+| 微软服务 | [microsoft](https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/microsoft.list) | Office、OneDrive 及上游收录的 GitHub 域名。已匹配的 Xbox 下载优先走「游戏下载」 |
+| Google 服务 | [google](https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/google.list) | Google 搜索、Gmail、Drive 和共享登录域名。Gemini / Antigravity 和 YouTube 的专用规则优先 |
+| Apple 服务 | [apple](https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/apple.list) | iCloud、App Store、Apple Music |
 
 例如，在「OpenAI」里选节点 A，在「Claude」里选节点 B，两者的选择互不影响。需要代理其余未命中流量时，把「默认出口」切到「代理节点」。
 
-服务按域名匹配。Google 组也会覆盖上游收录的 AI Studio、NotebookLM 等服务，普通 Google 搜索不在该清单里。共享登录域名沿用其实际命中的规则。
+服务按域名匹配。「Gemini / Antigravity」也覆盖上游收录的 AI Studio、NotebookLM。登录时访问的 `accounts.google.com` 走「Google 服务」，即使请求来自 Gemini。
 
 ## 在 Clash Verge Rev 中试用
 

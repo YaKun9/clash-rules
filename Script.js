@@ -6,12 +6,18 @@ const personalRules = [
 const groupIcons = "https://raw.githubusercontent.com/Orz-3/mini/0e2bab71d8dbe512db9b5e7a9000a5661dd0e327/Color/";
 const serviceIcons = "https://raw.githubusercontent.com/lobehub/lobe-icons/5034719d101444e1e5931831bdc1a858c9111f8a/packages/static-png/light/";
 
-// [上游 geosite 名称, 客户端显示的策略组, 品牌图标文件名]
+// 分组顺序也是域名规则的匹配顺序。游戏下载优先于微软服务。
 const services = [
-  ["openai", "OpenAI", "openai.png"],
-  ["anthropic", "Claude", "claude-color.png"],
-  ["google-gemini", "Gemini / Antigravity", "gemini-color.png"],
-  ["xai", "Grok", "grok.png"],
+  ["OpenAI", serviceIcons + "openai.png", ["openai"]],
+  ["Claude", serviceIcons + "claude-color.png", ["anthropic"]],
+  ["Gemini / Antigravity", serviceIcons + "gemini-color.png", ["google-gemini"]],
+  ["Grok", serviceIcons + "grok.png", ["xai"]],
+  ["Telegram", groupIcons + "Telegram.png", ["telegram"]],
+  ["流媒体", groupIcons + "Streaming.png", ["netflix", "disney", "youtube", "hbo", "primevideo"]],
+  ["游戏下载", groupIcons + "GAME.png", ["category-game-platforms-download"]],
+  ["微软服务", groupIcons + "Microsoft.png", ["microsoft"]],
+  ["Google 服务", groupIcons + "Google.png", ["google"]],
+  ["Apple 服务", groupIcons + "Apple.png", ["apple"]],
 ];
 
 function main(config) {
@@ -23,8 +29,8 @@ function main(config) {
   config["proxy-groups"] = [
     { name: "默认出口", icon: groupIcons + "Global.png", type: "select", proxies: ["DIRECT", "代理节点"] },
     { name: "代理节点", icon: groupIcons + "Static.png", type: "select", "include-all": true },
-    ...services.map(([, name, icon]) => ({
-      name, icon: serviceIcons + icon, type: "select", proxies: ["默认出口", "DIRECT"], "include-all": true,
+    ...services.map(([name, icon]) => ({
+      name, icon, type: "select", proxies: ["默认出口", "DIRECT"], "include-all": true,
     })),
   ];
 
@@ -43,15 +49,21 @@ function main(config) {
   config["rule-providers"] = {
     "private-domain": provider("geosite", "private"),
     "private-ip": provider("geoip", "private"),
+    "telegram-ip": provider("geoip", "telegram"),
   };
-  for (const [source] of services) {
-    config["rule-providers"][source] = provider("geosite", source);
+  const serviceRules = [];
+  for (const [name, , sources] of services) {
+    for (const source of sources) {
+      config["rule-providers"][source] = provider("geosite", source);
+      serviceRules.push("RULE-SET," + source + "," + name);
+    }
   }
   config.rules = [
     "RULE-SET,private-domain,DIRECT",
     "RULE-SET,private-ip,DIRECT,no-resolve",
     ...personalRules,
-    ...services.map(([source, name]) => "RULE-SET," + source + "," + name),
+    ...serviceRules,
+    "RULE-SET,telegram-ip,Telegram,no-resolve",
     "MATCH,默认出口",
   ];
   return config;
