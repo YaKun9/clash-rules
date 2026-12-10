@@ -5,6 +5,10 @@ const personalRules = [
 
 const groupIcons = "https://raw.githubusercontent.com/Orz-3/mini/0e2bab71d8dbe512db9b5e7a9000a5661dd0e327/Color/";
 const serviceIcons = "https://raw.githubusercontent.com/lobehub/lobe-icons/5034719d101444e1e5931831bdc1a858c9111f8a/packages/static-png/light/";
+const subscriptionNodes = {
+  "include-all": true,
+  "exclude-filter": "^(官网|官网地址|已用|已用流量|用量|剩余流量|到期|到期时间)[：:]",
+};
 
 // 分组顺序也是域名规则的匹配顺序。游戏下载优先于微软服务。
 const services = [
@@ -28,11 +32,20 @@ function main(config) {
 
   config["proxy-groups"] = [
     { name: "默认出口", icon: groupIcons + "Global.png", type: "select", proxies: ["DIRECT", "代理节点"] },
-    { name: "代理节点", icon: groupIcons + "Static.png", type: "select", "include-all": true },
+    { name: "代理节点", icon: groupIcons + "Static.png", type: "select", ...subscriptionNodes },
     ...services.map(([name, icon]) => ({
-      name, icon, type: "select", proxies: ["默认出口", "DIRECT"], "include-all": true,
+      name, icon, type: "select", proxies: ["默认出口", "DIRECT"], ...subscriptionNodes,
     })),
+    { name: "国内", icon: groupIcons + "CN.png", type: "select", proxies: ["DIRECT"], ...subscriptionNodes },
   ];
+
+  if (config.dns?.fallback) {
+    config.dns.fallback = config.dns.fallback.map(server =>
+      server === "https://8.8.8.8/dns-query#♻️ 自动选择"
+        ? "https://8.8.8.8/dns-query#代理节点"
+        : server
+    );
+  }
 
   const base = "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo";
   function provider(category, name) {
@@ -50,6 +63,8 @@ function main(config) {
     "private-domain": provider("geosite", "private"),
     "private-ip": provider("geoip", "private"),
     "telegram-ip": provider("geoip", "telegram"),
+    "cn-domain": provider("geosite", "cn"),
+    "cn-ip": provider("geoip", "cn"),
   };
   const serviceRules = [];
   for (const [name, , sources] of services) {
@@ -64,6 +79,8 @@ function main(config) {
     ...personalRules,
     ...serviceRules,
     "RULE-SET,telegram-ip,Telegram,no-resolve",
+    "RULE-SET,cn-domain,国内",
+    "RULE-SET,cn-ip,国内",
     "MATCH,默认出口",
   ];
   return config;

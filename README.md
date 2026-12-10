@@ -9,7 +9,8 @@
 | 1 | 上游收录的本地域名、已知的私有目标 IP | 直连。IP 规则不会主动触发 DNS 解析 |
 | 2 | `personalRules` 中的个人例外 | 使用该条规则指定的出口，初始列表为空 |
 | 3 | 下表中的服务域名及 Telegram IP | 命中项进入对应策略组。每组初始跟随「默认出口」，可单独选择任一订阅节点或直连 |
-| 4 | 其余所有流量 | 交给「默认出口」，初始为直连 |
+| 4 | 上游收录的中国大陆域名或目标 IP | 交给「国内」，初始直连，可手动选择订阅节点。域名未命中时，IP 规则允许解析目标地址再匹配 |
+| 5 | 其余所有流量 | 交给「默认出口」，初始为直连 |
 
 | 策略组 | 上游域名清单 | 命中示例 |
 | --- | --- | --- |
@@ -24,6 +25,8 @@
 | Google 服务 | [google](https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/google.list) | Google 搜索、Gmail、Drive 和共享登录域名。Gemini / Antigravity 和 YouTube 的专用规则优先 |
 | Apple 服务 | [apple](https://github.com/MetaCubeX/meta-rules-dat/blob/meta/geo/geosite/apple.list) | iCloud、App Store、Apple Music |
 
+「代理节点」和各服务组会过滤名称以「官网」「已用」「到期」等信息标签加冒号开头的条目，保留「免费节点」。此过滤仅影响分组中的候选项，订阅原文件保持不变。
+
 例如，在「OpenAI」里选节点 A，在「Claude」里选节点 B，两者的选择互不影响。需要代理其余未命中流量时，把「默认出口」切到「代理节点」。
 
 服务按域名匹配。「Gemini / Antigravity」也覆盖上游收录的 AI Studio、NotebookLM。登录时访问的 `accounts.google.com` 走「Google 服务」，即使请求来自 Gemini。
@@ -34,7 +37,7 @@
 2. 将 [Script.js](./Script.js) 的全文粘贴进去并保存，使用带节点的订阅，在规则模式下查看策略组。全局脚本会作用于其他启用的订阅。
 3. 在连接面板查看实际请求命中的规则和出口。结束试用时，恢复之前的脚本并重新应用配置。
 
-脚本整体替换 `proxy-groups`、`rule-providers`、`rules`。原订阅的分流和策略组不会保留；原配置中引用旧组名的设置（例如 DNS 的指定出口）也需要与新组名一致。脚本保留 `proxies`、`proxy-providers`、DNS、TUN 和嗅探设置，不修改客户端当前运行模式。
+脚本整体替换 `proxy-groups`、`rule-providers`、`rules`，保留订阅节点、TUN、嗅探设置和客户端当前运行模式。在 `dns.fallback` 中，仅将 `https://8.8.8.8/dns-query#♻️ 自动选择` 的出口改为「代理节点」。其余 DNS 配置保持原样。
 
 ## 自己维护什么
 
